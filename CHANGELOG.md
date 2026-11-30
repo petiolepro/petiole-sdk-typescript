@@ -1,11 +1,33 @@
 # Changelog
 
-## 0.1.2 (2026-11-18)
+## 0.2.0 (2026-11-30)
 
+On the API of `petiole/v0.8.0` (2026-11-30). Breaking, so a minor version
+before 1.0:
+
+- A `Model` no longer says what runs it or its weights: `family`,
+  `runtime` and `version` are gone, and so is a prediction's
+  `model.version`. A model's `id` is its name and its release,
+  `leaf-detector-1-0`; `models.get`, `status` and `predict` still take
+  its name alone, `leaf-detector`, for the release the API has now.
+- A `Model` says `release`, `tags`, `credits` (its planned price per
+  photo, in credits to a thousandth), `foundation` (a general model
+  Petiole's own build on), and, when known, `parameters` and
+  `latencyMs`.
+- A `Workflow` says `tags`, `credits` (an analysis's planned price) and
+  `models`, the ids of the models it runs.
+- An `Analysis` says `batchId`, the batch it is an item of, or null.
+- The types of the API's batches (`Batch`, `BatchItem`, `CreateBatch`
+  and the rest); a client method for them comes later.
+- `Usage` says the predictions made, by day and model, as
+  `UsagePredictions`.
 - A new README: an overview, quick start, authentication, error handling,
-  webhooks, versioning, security and a section for organisations.
-
-No change to the code.
+  webhooks, versioning, security and a section for organisations. Written
+  in the public repository on 2026-11-18 as 0.1.2, which was not
+  published, so it comes with this version.
+- The package names its source by the organisation's new name on
+  GitHub, [petiolepro/petiole-sdk-typescript](https://github.com/petiolepro/petiole-sdk-typescript);
+  the old address, under `getpetiole`, redirects there.
 
 ## 0.1.1 (2026-11-08)
 

@@ -24,14 +24,22 @@ import type {
   AnalysisDetail,
   AnalysisList,
   AnalysisResult,
+  Batch,
+  BatchItemList,
+  BatchList,
+  BatchUploadList,
   CreateAnalysis,
   CreateAnalysisForm,
+  CreateBatch,
   CreatePrediction,
   CreatePredictionForm,
   CreateUpload,
   DeletedAnalysis,
   GetUsageParams,
   ListAnalysesParams,
+  ListBatchItemsParams,
+  ListBatchUploadsParams,
+  ListBatchesParams,
   ListModelsParams,
   ListWorkflowsParams,
   ModelDetail,
@@ -278,8 +286,10 @@ export const getDeleteAnalysisUrl = (id: string,) => {
  * Deletes the analysis's image, its result and its status, once it has
  * ended; after that it is not found, and is not listed. An analysis that
  * has not ended, one that is queued or running, or a failed attempt about
- * to be retried, is refused with `analysis_not_ended`. The upload it was
- * made of, if any, expires on its own a day after it was made.
+ * to be retried, is refused with `analysis_not_ended`; one whose status
+ * has not changed for 25 hours, longer than a run lasts, has ended. The
+ * upload it was made of, if any, expires on its own a day after it was
+ * made.
  * @summary Delete an analysis
  */
 export const deleteAnalysis = async (id: string, options?: Parameters<typeof send>[1]): Promise<DeletedAnalysis> => {
@@ -316,6 +326,264 @@ export const getGetAnalysisResultUrl = (id: string,) => {
 export const getAnalysisResult = async (id: string, options?: Parameters<typeof send>[1]): Promise<AnalysisResult> => {
 
   return send<AnalysisResult>(getGetAnalysisResultUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getCreateBatchUrl = () => {
+
+
+
+
+  return `/v1/batches`
+}
+
+/**
+ * Makes a batch of up to 1,000 photos to run through one workflow, each
+ * named by a `customId` of yours. Then PUT each photo to its URL, from
+ * `GET /v1/batches/{id}/uploads`, and start the batch with
+ * `POST /v1/batches/{id}/start` within a day.
+ *
+ * Every item's type must be one the workflow takes, and its size no larger
+ * than its limit (`GET /v1/workflows`). An organisation has at most 5
+ * batches open, not ended and not expired, at once: past it,
+ * `429 concurrency_limit_exceeded`.
+ * @summary Create a batch
+ */
+export const createBatch = async (createBatchBody: CreateBatch, options?: Parameters<typeof send>[1]): Promise<Batch> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return send<Batch>(getCreateBatchUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(createBatchBody)
+  }
+);}
+
+
+
+export const getListBatchesUrl = (params?: ListBatchesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/batches?${stringifiedParams}` : `/v1/batches`
+}
+
+/**
+ * The organisation's batches, newest first, of the workflows the key may
+ * use.
+ * @summary List batches
+ */
+export const listBatches = async (params?: ListBatchesParams, options?: Parameters<typeof send>[1]): Promise<BatchList> => {
+
+  return send<BatchList>(getListBatchesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getGetBatchUrl = (id: string,) => {
+
+
+
+
+  return `/v1/batches/${id}`
+}
+
+/**
+ * A batch: where it stands, and its items by where they stand. The
+ * counts follow its analyses' outcomes a moment behind.
+ * @summary Get a batch
+ */
+export const getBatch = async (id: string, options?: Parameters<typeof send>[1]): Promise<Batch> => {
+
+  return send<Batch>(getGetBatchUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getListBatchUploadsUrl = (id: string,
+    params?: ListBatchUploadsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/batches/${id}/uploads?${stringifiedParams}` : `/v1/batches/${id}/uploads`
+}
+
+/**
+ * Where to PUT each item's photo, a page at a time in the order the
+ * items were given: a signed URL and the headers the PUT sends exactly, as
+ * an upload's (`POST /v1/uploads`), and whether its photo has been
+ * received. Ask again for new URLs at any time while the batch is
+ * uploading; a URL lasts until the batch expires, a day after it was
+ * made.
+ * @summary List a batch's uploads
+ */
+export const listBatchUploads = async (id: string,
+    params?: ListBatchUploadsParams, options?: Parameters<typeof send>[1]): Promise<BatchUploadList> => {
+
+  return send<BatchUploadList>(getListBatchUploadsUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getStartBatchUrl = (id: string,) => {
+
+
+
+
+  return `/v1/batches/${id}/start`
+}
+
+/**
+ * Starts the batch: every item whose photo has been received becomes an
+ * analysis of the workflow, `analysisId` in its items, and runs; an item
+ * whose photo has not is `skipped`, `photo_missing`, and costs nothing.
+ * Its analyses run beside the organisation's own: neither the daily quota
+ * of analyses nor the cap of those running counts them. An organisation
+ * starts at most 5,000 batch items a day, UTC: past it, `429
+ * quota_exceeded`, and nothing starts.
+ *
+ * The photos run a few at a time, 10 unless the organisation's limit says
+ * otherwise, in the order given within each of that many slices. When more
+ * than half of the first 50 photos to end could not be measured, the batch
+ * stops: the photos after them are `skipped`, `batch_stopped`, and the
+ * batch's `code` and `reason` say why, so a folder of photos without the
+ * pad costs its first photos and not all of them.
+ *
+ * A large batch may answer `queued`, with items still pending: call again,
+ * and it goes on from where it stopped. A batch already started is
+ * answered as it is, so a call can be repeated with or without an
+ * `Idempotency-Key`; one not started within a day of being made is
+ * `409 batch_expired`.
+ * @summary Start a batch
+ */
+export const startBatch = async (id: string, options?: Parameters<typeof send>[1]): Promise<Batch> => {
+
+  return send<Batch>(getStartBatchUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export const getCancelBatchUrl = (id: string,) => {
+
+
+
+
+  return `/v1/batches/${id}/cancel`
+}
+
+/**
+ * Cancels the batch: its items that have not run never will, and are
+ * `skipped`, `batch_cancelled`, at no cost; those that ran keep their
+ * results and their cost. A batch not started yet is `cancelled` at once.
+ * One that is running stays `running`, `cancelRequestedAt` set, until the
+ * photos in progress have ended and the rest are skipped, a moment for
+ * each, then is `cancelled`.
+ *
+ * A batch that has ended, was cancelled or has expired is answered as it
+ * is, so a call can be repeated with or without an `Idempotency-Key`.
+ * @summary Cancel a batch
+ */
+export const cancelBatch = async (id: string, options?: Parameters<typeof send>[1]): Promise<Batch> => {
+
+  return send<Batch>(getCancelBatchUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export const getListBatchItemsUrl = (id: string,
+    params?: ListBatchItemsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/batches/${id}/items?${stringifiedParams}` : `/v1/batches/${id}/items`
+}
+
+/**
+ * A batch's items, a page at a time in the order they were given, each
+ * with its analysis's id and where it stands; read an analysis itself with
+ * `GET /v1/analyses/{id}`.
+ * @summary List a batch's items
+ */
+export const listBatchItems = async (id: string,
+    params?: ListBatchItemsParams, options?: Parameters<typeof send>[1]): Promise<BatchItemList> => {
+
+  return send<BatchItemList>(getListBatchItemsUrl(id,params),
   {
     ...options,
     method: 'GET'
@@ -403,7 +671,7 @@ export const getListModelsUrl = (params?: ListModelsParams,) => {
 
 /**
  * The models the workflows the API key may use run: what each finds,
- * its task, and the weights it runs now. In order of id.
+ * its task, its release and what it costs. In order of id.
  * @summary List models
  */
 export const listModels = async (params?: ListModelsParams, options?: Parameters<typeof send>[1]): Promise<ModelList> => {
@@ -461,8 +729,9 @@ export const getCreatePredictionWithJsonUrl = (id: string,) => {
  *
  * As JSON, the image is an upload's (`POST /v1/uploads`); as
  * `multipart/form-data`, it is in the request. JPEG or PNG, at most 20 MiB
- * and 100 million pixels; it is turned upright and given to the model at
- * most 25 million pixels. A model that outlines what it is given
+ * and 100 million pixels, a PNG or a progressive JPEG 50 million; it is
+ * turned upright and given to the model at most 25 million pixels. A
+ * model that outlines what it is given
  * (`sam2-small`) takes `boxes`, such as a detector's.
  *
  * A model that is not running starts first, which takes up to a minute:
@@ -471,8 +740,10 @@ export const getCreatePredictionWithJsonUrl = (id: string,) => {
  * it is running, and starts it. A model that runs only in its workflows is
  * `409 model_not_callable`. The predictions of a day, UTC, are counted
  * against the organisation's `predictionsPerDay`: past it, `429
- * quota_exceeded`. A repeat with an `Idempotency-Key` answers what the
- * first did and is counted once.
+ * quota_exceeded`. One the model was given and did not answer is counted
+ * too: an image or a box it refused, or one it was still working on when
+ * the request's time ended. A repeat with an `Idempotency-Key` answers
+ * what the first did and is counted once.
  * @summary Make a prediction
  */
 export const createPredictionWithJson = async (id: string,
@@ -519,8 +790,9 @@ export const getCreatePredictionWithFormDataUrl = (id: string,) => {
  *
  * As JSON, the image is an upload's (`POST /v1/uploads`); as
  * `multipart/form-data`, it is in the request. JPEG or PNG, at most 20 MiB
- * and 100 million pixels; it is turned upright and given to the model at
- * most 25 million pixels. A model that outlines what it is given
+ * and 100 million pixels, a PNG or a progressive JPEG 50 million; it is
+ * turned upright and given to the model at most 25 million pixels. A
+ * model that outlines what it is given
  * (`sam2-small`) takes `boxes`, such as a detector's.
  *
  * A model that is not running starts first, which takes up to a minute:
@@ -529,8 +801,10 @@ export const getCreatePredictionWithFormDataUrl = (id: string,) => {
  * it is running, and starts it. A model that runs only in its workflows is
  * `409 model_not_callable`. The predictions of a day, UTC, are counted
  * against the organisation's `predictionsPerDay`: past it, `429
- * quota_exceeded`. A repeat with an `Idempotency-Key` answers what the
- * first did and is counted once.
+ * quota_exceeded`. One the model was given and did not answer is counted
+ * too: an image or a box it refused, or one it was still working on when
+ * the request's time ended. A repeat with an `Idempotency-Key` answers
+ * what the first did and is counted once.
  * @summary Make a prediction
  */
 export const createPredictionWithFormData = async (id: string,
@@ -604,10 +878,16 @@ export const getGetUsageUrl = (params?: GetUsageParams,) => {
 
 /**
  * The analyses that ended in a range of days, both included, by day,
- * workflow and outcome: an API key's own, or, for a user of the platform
- * app, the whole organisation's. Days and workflows with none are left
- * out. The range is at most 92 days. The daily quota counts the same
- * analyses.
+ * workflow and outcome, and the predictions made in it, by day and model:
+ * an API key's own, or, for a user of the platform app, the whole
+ * organisation's. Days, workflows and models with none are left out. The
+ * range is at most 92 days.
+ *
+ * The daily quotas count by the same days, in UTC: a key's own analyses
+ * against the key's `analysesPerDay`, when it has one, and every key's
+ * and user's against the organisation's, as its predictions against
+ * `predictionsPerDay`. So a key can be refused with `quota_exceeded`
+ * while its own usage is below the organisation's limit.
  * @summary Get usage
  */
 export const getUsage = async (params?: GetUsageParams, options?: Parameters<typeof send>[1]): Promise<Usage> => {

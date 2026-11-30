@@ -76,6 +76,8 @@ export interface Analysis {
   apiKeyId: string | null;
   /** The platform app's user who submitted the analysis, or null when a key did. */
   userId: string | null;
+  /** The batch the analysis is an item of, `bat_` and a ULID, or null when it was made on its own. */
+  batchId: string | null;
   /** The `metadata` given at submission, as it was sent. */
   metadata: unknown;
   /** `created` and `queued` before the analysis starts, `started` and `running` while it runs, then `succeeded`; `cancelled`, a domain outcome such as a photo without the calibration pad, named by `code`; or `failed`, a technical failure. */
@@ -170,6 +172,8 @@ export interface AnalysisDetail {
   apiKeyId: string | null;
   /** The platform app's user who submitted the analysis, or null when a key did. */
   userId: string | null;
+  /** The batch the analysis is an item of, `bat_` and a ULID, or null when it was made on its own. */
+  batchId: string | null;
   /** The `metadata` given at submission, as it was sent. */
   metadata: unknown;
   /** `created` and `queued` before the analysis starts, `started` and `running` while it runs, then `succeeded`; `cancelled`, a domain outcome such as a photo without the calibration pad, named by `code`; or `failed`, a technical failure. */
@@ -326,8 +330,187 @@ export interface AnalysisResult {
 }
 
 /**
+ * Where a batch stands.
+ */
+export type BatchStatus = typeof BatchStatus[keyof typeof BatchStatus];
+
+
+export const BatchStatus = {
+  uploading: 'uploading',
+  queued: 'queued',
+  running: 'running',
+  ended: 'ended',
+  cancelled: 'cancelled',
+  expired: 'expired',
+} as const;
+
+/**
+ * A batch's items by where they stand.
+ */
+export interface BatchCounts {
+  /** Every item of the batch. */
+  total: number;
+  /** Not run yet: waiting for the batch to start, or for their turn. */
+  pending: number;
+  /** Ended `succeeded`: measured. */
+  succeeded: number;
+  /** Ended `cancelled`: a photo the workflow cannot measure, such as one without the pad. */
+  cancelled: number;
+  /** Ended `failed`, a technical failure of the platform's, and not charged. */
+  failed: number;
+  /** Never run, and not charged: an item whose photo was not uploaded, or one the batch's cancellation or its stop kept from running. */
+  skipped: number;
+}
+
+/**
+ * Where to follow a batch, as paths of the API.
+ */
+export interface BatchLinks {
+  /** The batch. */
+  self: string;
+  /** Its items. */
+  items: string;
+  /** The URLs to PUT its photos to. */
+  uploads: string;
+}
+
+/**
+ * A batch: one workflow and up to 1,000 photos, each an analysis of its
+ * own once the batch starts.
+ */
+export interface Batch {
+  /**
+     * The batch's id: `bat_` and a ULID.
+     * @pattern ^bat_[0-7][0-9A-HJKMNP-TV-Z]{25}$
+     */
+  id: string;
+  object: 'batch';
+  /** The workflow its photos run through. */
+  workflow: string;
+  /** `uploading` until it is started, `queued` while it is being started, `running` until every item has ended, then `ended`, or `cancelled` when it was cancelled; `expired` when it was not started within a day. */
+  status: BatchStatus;
+  /** Set when the batch stopped before its last item, because more than half of the first 50 photos to end could not be measured: the commonest code among them, such as `no_markers`. The items after them are `skipped`, `batch_stopped`. Null for any other batch. */
+  code: string | null;
+  /** Why the batch stopped, in words, when `code` is set; else null. */
+  reason: string | null;
+  counts: BatchCounts;
+  /** The key that made the batch, or null when a user of the platform app did. */
+  apiKeyId: string | null;
+  /** The platform app's user who made the batch, or null when a key did. */
+  userId: string | null;
+  /** The `metadata` given when it was made, as it was sent. */
+  metadata: unknown;
+  /** When the batch was made. */
+  createdAt: string;
+  /** When a batch not started by then expires. */
+  expiresAt: string;
+  /** When it was started. */
+  startedAt: string | null;
+  /** When its cancellation was asked for; it is `cancelled` once the items running then have ended. */
+  cancelRequestedAt: string | null;
+  /** When its last item ended. */
+  endedAt: string | null;
+  links: BatchLinks;
+}
+
+/**
+ * Where a batch's item stands: `pending` before the batch starts,
+ * `skipped` when it never ran, else its analysis's status.
+ */
+export type BatchItemStatus = typeof BatchItemStatus[keyof typeof BatchItemStatus];
+
+
+export const BatchItemStatus = {
+  pending: 'pending',
+  skipped: 'skipped',
+  created: 'created',
+  queued: 'queued',
+  started: 'started',
+  running: 'running',
+  succeeded: 'succeeded',
+  cancelled: 'cancelled',
+  failed: 'failed',
+} as const;
+
+/**
+ * One photo of a batch, and its analysis once the batch has started.
+ */
+export interface BatchItem {
+  /** The item's `customId`, as it was given. */
+  customId: string;
+  /**
+     * The item's analysis: read it with `GET /v1/analyses/{id}` once started.
+     * @pattern ^ana_[0-7][0-9A-HJKMNP-TV-Z]{25}$
+     */
+  analysisId: string;
+  /** `pending` until it runs, `skipped` when it never will, else its analysis's status; the analysis's may be a moment ahead. */
+  status: BatchItemStatus;
+  /** Why the item was skipped (`photo_missing`, `batch_cancelled`, `batch_stopped`), or why its analysis was cancelled or failed, such as `no_markers`. */
+  code: string | null;
+  /** The item's `metadata`, as it was sent. */
+  metadata: unknown;
+}
+
+/**
+ * A page of a batch's items, in the order they were given.
+ */
+export interface BatchItemList {
+  object: 'list';
+  data: BatchItem[];
+  /** Whether more follow; ask for them with `startingAfter` the last `customId`. */
+  hasMore: boolean;
+}
+
+/**
+ * A page of batches, newest first.
+ */
+export interface BatchList {
+  object: 'list';
+  data: Batch[];
+  /** Whether more follow; ask for them with `startingAfter` the last id. */
+  hasMore: boolean;
+}
+
+/**
+ * The headers the PUT sends, exactly as given.
+ */
+export type BatchUploadHeaders = {[key: string]: string};
+
+/**
+ * Where to PUT one item's photo.
+ */
+export interface BatchUpload {
+  /** The item's `customId`. */
+  customId: string;
+  /**
+     * The item's upload: `upl_` and a ULID.
+     * @pattern ^upl_[0-7][0-9A-HJKMNP-TV-Z]{25}$
+     */
+  uploadId: string;
+  /** The signed URL to PUT the photo to. */
+  url: string;
+  /** The headers the PUT sends, exactly as given. */
+  headers: BatchUploadHeaders;
+  /** When the URL stops taking the PUT; ask again for a new one. */
+  expiresAt: string;
+  /** Whether the photo has been PUT already. */
+  received: boolean;
+}
+
+/**
+ * A page of a batch's uploads, in the order its items were given.
+ */
+export interface BatchUploadList {
+  object: 'list';
+  data: BatchUpload[];
+  /** Whether more follow; ask for them with `startingAfter` the last `customId`. */
+  hasMore: boolean;
+}
+
+/**
  * A box, in fractions, 0 to 1, of the image's width and height as it
- * is shown upright, as a result's `bbox` is.
+ * is shown upright, as a result's `bbox` is. It lies within the image:
+ * `x + width` and `y + height` are at most 1.
  */
 export interface Box {
   /**
@@ -399,6 +582,63 @@ export interface CreateAnalysisForm {
   webhookUrl?: string | null;
   /** A JSON object as text. Anything to keep with the analysis, up to 4096 bytes as JSON; returned as it was sent and never read. */
   metadata?: string | null;
+}
+
+/**
+ * Anything to keep with the batch, up to 4096 bytes as JSON; returned as it was sent and never read.
+ */
+export type CreateBatchMetadata = {[key: string]: unknown} | null;
+
+/**
+ * Anything to keep with the item's analysis, up to 4096 bytes as JSON; returned as it was sent and never read.
+ */
+export type CreateBatchItemMetadata = {[key: string]: unknown} | null;
+
+/**
+ * A photo of a batch to make: what the client will PUT to its upload.
+ */
+export interface CreateBatchItem {
+  /**
+     * Your name for the item, unique in the batch, such as the photo's file name or a plot's code: the items and the results name each by it.
+     * @minLength 1
+     * @maxLength 128
+     */
+  customId: string;
+  /**
+     * The photo's media type, one the workflow takes, which the PUT sends as its `Content-Type`.
+     * @minLength 1
+     * @maxLength 255
+     */
+  contentType: string;
+  /**
+     * The photo's size in bytes, which the PUT sends exactly.
+     * @exclusiveMinimum 0
+     */
+  sizeBytes: number;
+  /** Anything to keep with the item's analysis, up to 4096 bytes as JSON; returned as it was sent and never read. */
+  metadata?: CreateBatchItemMetadata;
+}
+
+/**
+ * A batch to make: one workflow and the photos to run through it.
+ */
+export interface CreateBatch {
+  /**
+     * The workflow to run the image through: one of `GET /v1/workflows`.
+     * @minLength 1
+     * @maxLength 64
+     */
+  workflow: string;
+  /**
+     * The photos, from 1 to 1000, each with a `customId` of its own.
+     * @minItems 1
+     * @maxItems 1000
+     */
+  items: CreateBatchItem[];
+  /** Where to POST the batch's events, in place of the organisation's webhook endpoint: one when it ends, none for its items. `https` only, and it must resolve to a public address. */
+  webhookUrl?: string | null;
+  /** Anything to keep with the batch, up to 4096 bytes as JSON; returned as it was sent and never read. */
+  metadata?: CreateBatchMetadata;
 }
 
 /**
@@ -483,6 +723,8 @@ export interface Detection {
   /** The model's confidence, 0 to 1. */
   score: number;
   bbox: Box;
+  /** For a model that outlines the boxes it is given: which of `boxes` this is, counted from 0. A box in which it found nothing has no detection. */
+  boxIndex?: number;
   /** Its outline, for a segmenter: one polygon per part, the largest first, in fractions. */
   polygons?: Point[][];
 }
@@ -493,7 +735,7 @@ export interface Detection {
  * measures them, so a model's answer is never a result.
  */
 export interface Model {
-  /** The model's id, its slug in the catalog. */
+  /** The model's id: its name in the catalog and its release, `leaf-detector-1-0`, so a new release is a new id. Its name alone, `leaf-detector`, is taken everywhere an id is, for the release the catalog has now. */
   id: string;
   object: 'model';
   /** The model's name. */
@@ -502,14 +744,20 @@ export interface Model {
   description: string;
   /** `catalog`, one of Petiole's; an organisation's own models come later. */
   source: 'catalog';
-  /** What serves it and reads its output: `yolo`, `sam2`, `sam`, `dino` or `learn`. */
-  family: string;
   /** What it does: `detect` (boxes), `segment` (outlines), `classify` or `embed` (features). */
   task: string;
-  /** The weights' format: `pt` or `onnx`. */
-  runtime: string;
-  /** The weights it runs now, by name. */
-  version: string;
+  /** What this version of the model is called, a major and a minor number, raised when its weights change in a way a user would notice; shown after its name, as in Leaf 1.0. */
+  release: string;
+  /** What it gives and what it is for, in a person's words, one to three, such as Leaf count or Growth tracking; never what runs it. */
+  tags: string[];
+  /** Whether it is a general model Petiole's own build on, such as SAM 2.1, rather than one of Petiole's own. */
+  foundation: boolean;
+  /** How many parameters its weights hold; left out when not given. */
+  parameters?: number;
+  /** How long it takes a photo, warm, in milliseconds: measured on 12 MP photos, the median, without the wait for a model that was starting; left out when not measured. */
+  latencyMs?: number;
+  /** What it costs per photo, in credits to a thousandth, as a string; a workflow's price adds the rates of the models it runs. Planned: nothing is charged yet. */
+  credits: string;
   /** What it finds, for a detector or a segmenter with classes; empty for one that outlines what it is given. */
   classes: string[];
   /** Whether `POST /v1/models/{id}/predictions` takes it; one that does not runs in its workflows only. */
@@ -520,7 +768,7 @@ export interface Model {
  * A model, and the organisation's workflows that use it.
  */
 export interface ModelDetail {
-  /** The model's id, its slug in the catalog. */
+  /** The model's id: its name in the catalog and its release, `leaf-detector-1-0`, so a new release is a new id. Its name alone, `leaf-detector`, is taken everywhere an id is, for the release the catalog has now. */
   id: string;
   object: 'model';
   /** The model's name. */
@@ -529,14 +777,20 @@ export interface ModelDetail {
   description: string;
   /** `catalog`, one of Petiole's; an organisation's own models come later. */
   source: 'catalog';
-  /** What serves it and reads its output: `yolo`, `sam2`, `sam`, `dino` or `learn`. */
-  family: string;
   /** What it does: `detect` (boxes), `segment` (outlines), `classify` or `embed` (features). */
   task: string;
-  /** The weights' format: `pt` or `onnx`. */
-  runtime: string;
-  /** The weights it runs now, by name. */
-  version: string;
+  /** What this version of the model is called, a major and a minor number, raised when its weights change in a way a user would notice; shown after its name, as in Leaf 1.0. */
+  release: string;
+  /** What it gives and what it is for, in a person's words, one to three, such as Leaf count or Growth tracking; never what runs it. */
+  tags: string[];
+  /** Whether it is a general model Petiole's own build on, such as SAM 2.1, rather than one of Petiole's own. */
+  foundation: boolean;
+  /** How many parameters its weights hold; left out when not given. */
+  parameters?: number;
+  /** How long it takes a photo, warm, in milliseconds: measured on 12 MP photos, the median, without the wait for a model that was starting; left out when not measured. */
+  latencyMs?: number;
+  /** What it costs per photo, in credits to a thousandth, as a string; a workflow's price adds the rates of the models it runs. Planned: nothing is charged yet. */
+  credits: string;
   /** What it finds, for a detector or a segmenter with classes; empty for one that outlines what it is given. */
   classes: string[];
   /** Whether `POST /v1/models/{id}/predictions` takes it; one that does not runs in its workflows only. */
@@ -584,9 +838,9 @@ export interface ModelStatus {
  */
 export interface PropertyDefinition {
   label: string;
-  /** The value's type: `number`, `integer`, `percentage`, `boolean`, `string`, the geometry types `geometry_bbox`, `geometry_polygon` and `geometry_multipolygon`, or the media types `media_image` and `media_mask`. */
+  /** The value's type: `number`, `integer`, `percentage`, `boolean`, `string`, the lists `integer_list` and `string_list`, the geometry types `geometry_bbox`, `geometry_polygon` and `geometry_multipolygon`, or the media types `media_image` and `media_mask`. */
   type: string;
-  /** The value's unit, such as `cm2`, `cm` or `ratio`. */
+  /** The value's unit, such as `cm2`, `cm`, `ratio`, `px`, `px/cm`, `degree` or `MP`. */
   unit?: string;
   /** The smallest value. */
   min?: number;
@@ -652,11 +906,10 @@ export interface ObjectTypesRegistry {
 }
 
 /**
- * The model a prediction ran, and the weights.
+ * The model a prediction ran, by its id with its release.
  */
 export interface PredictionModel {
   id: string;
-  version: string;
 }
 
 /**
@@ -674,7 +927,7 @@ export interface Prediction {
   object: 'prediction';
   model: PredictionModel;
   image: PredictionImage;
-  /** How long the model took, in milliseconds. */
+  /** How long the model took, in milliseconds: its own time, without the wait for one that was starting or busy. */
   durationMs: number;
   /** What it found, the highest scores first. */
   detections: Detection[];
@@ -751,8 +1004,20 @@ export interface UsageDay {
 }
 
 /**
+ * The predictions of one model made on one day.
+ */
+export interface UsagePredictions {
+  /** The day, in UTC. */
+  date: string;
+  model: string;
+  /** How many, as the daily quota counts them: those a model was given, answered or not. */
+  count: number;
+}
+
+/**
  * The API key's analyses that ended in a range of days, by day,
- * workflow and outcome.
+ * workflow and outcome, and its predictions made in it, by day and
+ * model.
  */
 export interface Usage {
   object: 'usage';
@@ -761,6 +1026,8 @@ export interface Usage {
   /** The last day, in UTC. */
   to: string;
   days: UsageDay[];
+  /** The predictions, by day and model, in order of day. */
+  predictions: UsagePredictions[];
 }
 
 /**
@@ -786,6 +1053,12 @@ export interface Workflow {
   name: string;
   /** What the workflow measures. */
   description: string;
+  /** What it gives and what it is for, in a person's words, one to three, such as Leaf count or Growth tracking; never what runs it. */
+  tags: string[];
+  /** What one analysis costs, in credits to a thousandth, as a string: the run's rate and the rate of each of its models. A credit is bought at one US dollar. Planned: nothing is charged yet. */
+  credits: string;
+  /** The ids of the models it runs, each with its own rate in `GET /v1/models`. */
+  models: string[];
   inputs: WorkflowInputs;
   /** The object types its results hold. */
   objectTypes: string[];
@@ -824,7 +1097,7 @@ export type ForbiddenResponse = Problem;
 export type NotFoundResponse = Problem;
 
 /**
- * The request conflicts with the state of a resource: `upload_incomplete`, `analysis_not_ended`, `model_not_callable`, `idempotency_key_mismatch`, `idempotency_key_in_use`.
+ * The request conflicts with the state of a resource: `upload_incomplete`, `analysis_not_ended`, `batch_expired`, `model_not_callable`, `idempotency_key_mismatch`, `idempotency_key_in_use`.
  */
 export type ConflictResponse = Problem;
 
@@ -876,6 +1149,50 @@ export type ListAnalysesParams = {
   /**
    * The page after this analysis: the last id of the page before.
    * @pattern ^ana_[0-7][0-9A-HJKMNP-TV-Z]{25}$
+   */
+  startingAfter?: string;
+};
+
+export type ListBatchesParams = {
+  /**
+   * How many to return, from 1 to 100.
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+  /**
+   * The page after this batch: the last id of the page before.
+   * @pattern ^bat_[0-7][0-9A-HJKMNP-TV-Z]{25}$
+   */
+  startingAfter?: string;
+};
+
+export type ListBatchUploadsParams = {
+  /**
+   * How many to return, from 1 to 100.
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+  /**
+   * The page after this item: the last `customId` of the page before.
+   * @minLength 1
+   * @maxLength 128
+   */
+  startingAfter?: string;
+};
+
+export type ListBatchItemsParams = {
+  /**
+   * How many to return, from 1 to 100.
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+  /**
+   * The page after this item: the last `customId` of the page before.
+   * @minLength 1
+   * @maxLength 128
    */
   startingAfter?: string;
 };

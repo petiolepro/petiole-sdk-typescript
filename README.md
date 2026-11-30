@@ -4,7 +4,7 @@
 [![Node.js](https://img.shields.io/node/v/@petiole/sdk.svg)](https://nodejs.org)
 [![Licence: MIT](https://img.shields.io/npm/l/@petiole/sdk.svg)](./LICENSE)
 [![npm provenance](https://img.shields.io/badge/npm-provenance-blue.svg)](https://docs.npmjs.com/generating-provenance-statements)
-[![CI](https://github.com/getpetiole/petiole-sdk-typescript/actions/workflows/ci.yml/badge.svg)](https://github.com/getpetiole/petiole-sdk-typescript/actions/workflows/ci.yml)
+[![CI](https://github.com/petiolepro/petiole-sdk-typescript/actions/workflows/ci.yml/badge.svg)](https://github.com/petiolepro/petiole-sdk-typescript/actions/workflows/ci.yml)
 
 **Measure plant leaves from a photo, through an API.**
 
@@ -13,12 +13,12 @@ units, such as leaf area in cm², using a calibration pad in the photo as a
 reference. This SDK is the official way to call the Petiole API from
 TypeScript and JavaScript.
 
-<p align="center"><img src="https://raw.githubusercontent.com/getpetiole/petiole-sdk-typescript/main/docs/images/leaf-area-example.jpg" alt="A leaf on the Petiole calibration pad, with the outline Petiole found around it" width="400"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/petiolepro/petiole-sdk-typescript/main/docs/images/leaf-area-example.jpg" alt="A leaf on the Petiole calibration pad, with the outline Petiole found around it" width="400"></p>
 
 [Documentation](https://platform.petiole.pro/docs/en) ·
 [Platform](https://platform.petiole.pro) ·
 [Changelog](./CHANGELOG.md) ·
-[Report an issue](https://github.com/getpetiole/petiole-sdk-typescript/issues) ·
+[Report an issue](https://github.com/petiolepro/petiole-sdk-typescript/issues) ·
 [Contact us](mailto:support@petioleapp.com)
 
 ---
@@ -387,12 +387,12 @@ include breaking changes; every change is recorded in the
 
 Please do not report security vulnerabilities in public issues. Report them
 privately as described in our
-[security policy](https://github.com/getpetiole/.github/blob/main/SECURITY.md).
+[security policy](https://github.com/petiolepro/.github/blob/main/SECURITY.md).
 
 ## Contributing
 
 The source code is at
-[getpetiole/petiole-sdk-typescript](https://github.com/getpetiole/petiole-sdk-typescript).
+[petiolepro/petiole-sdk-typescript](https://github.com/petiolepro/petiole-sdk-typescript).
 It is copied from Petiole's platform repository at each release, where it is
 generated from the API specification and tested against the API, and
 published to npm from here.

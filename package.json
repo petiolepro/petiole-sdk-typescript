@@ -1,16 +1,16 @@
 {
   "name": "@petiole/sdk",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "The Petiole API from TypeScript: models that find leaves in a photo, and workflows that measure them.",
   "license": "MIT",
   "author": "Petiole <support@petioleapp.com>",
   "homepage": "https://platform.petiole.pro/docs/en",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/getpetiole/petiole-sdk-typescript.git"
+    "url": "git+https://github.com/petiolepro/petiole-sdk-typescript.git"
   },
   "bugs": {
-    "url": "https://github.com/getpetiole/petiole-sdk-typescript/issues"
+    "url": "https://github.com/petiolepro/petiole-sdk-typescript/issues"
   },
   "keywords": [
     "petiole",

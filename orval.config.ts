@@ -21,7 +21,7 @@ export default defineConfig({
   petiole: {
     input: {
       target: SPEC,
-      filters: { mode: "exclude", tags: ["Platform app"], schemas: [/^Me[A-Z]?/, /ApiKey/, /^Organisation/, /Webhook(Info|Secret)|^SetWebhook$/] },
+      filters: { mode: "exclude", tags: ["Platform app"], schemas: [/^Me[A-Z]?/, /ApiKey/, /^Organisation/, /Webhook(Info|Secret)|^SetWebhook$/, /^(BillingInfo|CreditGrant)/] },
     },
     output: {
       mode: "single",

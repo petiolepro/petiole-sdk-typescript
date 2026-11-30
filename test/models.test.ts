@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { ApiError, PetioleError, TimeoutError } from "../src/index.js";
 import { client, fakeFetch, JPEG, json, problem } from "./fake.js";
@@ -80,9 +80,21 @@ describe("a model's state", () => {
   });
 
   it("throws TimeoutError past maxWaitMs", async () => {
-    const { fetch } = fakeFetch(status("starting"), status("starting"));
-    const waiting = client(fetch).models.waitUntilReady("leaf-detector", { maxWaitMs: 5, pollIntervalMs: 10 });
-    await expect(waiting).rejects.toBeInstanceOf(TimeoutError);
+    // One clock for the deadline and for the wait before the second status.
+    // On the real ones Node counts a timer in whole milliseconds of its own
+    // clock, so 5 ms of it can end with Date.now 4 ms on: the wait then goes
+    // on for the last one, rightly, and asks a third status.
+    vi.useFakeTimers();
+    try {
+      const { fetch, requests } = fakeFetch(status("starting"), status("starting"));
+      const waiting = client(fetch).models.waitUntilReady("leaf-detector", { maxWaitMs: 5, pollIntervalMs: 10 });
+      const rejected = expect(waiting).rejects.toBeInstanceOf(TimeoutError);
+      await vi.advanceTimersByTimeAsync(5);
+      await rejected;
+      expect(requests).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
