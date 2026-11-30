@@ -2,7 +2,6 @@
 // webhooks reach, and none that only the platform app's /internal routes
 // do. orval.config.ts leaves the latter out by name; this catches a new one
 // that its patterns miss, or a public one they catch.
-import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 
 import { describe, expect, it } from "vitest";
@@ -10,9 +9,8 @@ import { parse } from "yaml";
 
 type Node = unknown;
 
-// openapi.yaml in the public repository, else the API's own (orval.config.ts).
-const local = new URL("../openapi.yaml", import.meta.url);
-const SPEC = existsSync(local) ? local : new URL("../../../services/petiole-api/openapi.yaml", import.meta.url);
+// openapi.yaml, as orval.config.ts reads it.
+const SPEC = new URL("../openapi.yaml", import.meta.url);
 const spec = parse(await readFile(SPEC, "utf8"));
 const generated = await readFile(new URL("../src/generated/model.ts", import.meta.url), "utf8");
 

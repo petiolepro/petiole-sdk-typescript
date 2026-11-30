@@ -1,14 +1,12 @@
 // Starts Prism's mock of the spec on 127.0.0.1:4011 for the contract tests,
 // and stops it after them.
 import { type ChildProcess, spawn } from "node:child_process";
-import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const PRISM = "@stoplight/prism-cli@5.16.0";
 export const PRISM_URL = "http://127.0.0.1:4011";
-// openapi.yaml in the public repository, else the API's own (orval.config.ts).
-const local = new URL("../../openapi.yaml", import.meta.url);
-const SPEC = fileURLToPath(existsSync(local) ? local : new URL("../../../../services/petiole-api/openapi.yaml", import.meta.url));
+// openapi.yaml, as orval.config.ts reads it.
+const SPEC = fileURLToPath(new URL("../../openapi.yaml", import.meta.url));
 
 let prism: ChildProcess | undefined;
 

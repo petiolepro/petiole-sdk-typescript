@@ -1,8 +1,17 @@
 # Changelog
 
+## 0.3.0 (2026-11-30)
+
+On the API's release 0.9.0 (2026-11-30). Breaking, so a minor version
+before 1.0:
+
+- A webhook's headers are `Petiole-Signature` and `Petiole-Delivery`,
+  and `SIGNATURE_HEADER` and `DELIVERY_HEADER` name them. The API has
+  sent no webhook yet, so no receiver has to change.
+
 ## 0.2.0 (2026-11-30)
 
-On the API of `petiole/v0.8.0` (2026-11-30). Breaking, so a minor version
+On the API's release 0.8.0 (2026-11-30). Breaking, so a minor version
 before 1.0:
 
 - A `Model` no longer says what runs it or its weights: `family`,
@@ -49,7 +58,7 @@ The first version, on the API's v1 (`openapi.yaml` of 2026-11-08):
   `list`, `iterate`, `wait`, `result` and `delete`.
 - Uploads: `create` and `upload`, the PUT to the signed URL.
 - Workflows, object types and usage.
-- `verifyWebhook` on Web Crypto, for `Petiole-Signature`.
+- `verifyWebhook` on Web Crypto, for the webhook's signature header.
 - An Idempotency-Key on every POST, kept across its retries; retries of
   what may pass, never of a quota; a timeout per attempt; `AbortSignal`.
 - `@petiole/sdk/node`: `imageFromPath`.

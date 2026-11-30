@@ -1,17 +1,15 @@
-import { existsSync } from "node:fs";
-
 import { defineConfig } from "orval";
 
 // The SDK's core (M7-T13): generated from the API's spec with
 // `npm run generate` into src/generated, and committed; CI fails when it is
 // not what openapi.yaml generates. The platform app generates its own client
-// from the same spec with the same orval (apps/petiole-web/orval.config.ts),
-// so the two never disagree.
+// from the same spec with the same orval, so the two never disagree.
 //
-// The spec is openapi.yaml here in the public repository, which each
-// release copies with the public routes only (scripts/export-public.sh),
-// else the API's own in Petiole's platform repository.
-const SPEC = existsSync("openapi.yaml") ? "openapi.yaml" : "../../services/petiole-api/openapi.yaml";
+// The spec is openapi.yaml: in the public repository the API's spec with
+// its public routes only, which each release copies
+// (scripts/export-public.sh); in Petiole's platform repository a link to the
+// API's own.
+const SPEC = "openapi.yaml";
 
 // Only the public API: the routes tagged "Platform app" (/internal/*) are
 // the app's own and are left out. Types, not zod schemas, so the package has
