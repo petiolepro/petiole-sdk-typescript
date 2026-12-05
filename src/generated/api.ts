@@ -4,7 +4,7 @@
  * Petiole API
  * Runs an image through a workflow, a measurement such as leaf area, and returns the objects it measured, with their units and outlines.
  *
- * An analysis is asynchronous. Send the image, through an upload or in the request, with `POST /v1/analyses`; follow it with `GET /v1/analyses/{id}`, or receive its webhook; then read `GET /v1/analyses/{id}/result`. A photo the workflow cannot measure, such as one without the calibration pad, ends `cancelled` with a `code` that says why: a result to handle, not an error.
+ * An analysis is asynchronous. Send the image, through an upload or in the request, with `POST /v1/analyses`; follow it with `GET /v1/analyses/{id}`; then read `GET /v1/analyses/{id}/result`. A photo the workflow cannot measure, such as one without the calibration pad, ends `cancelled` with a `code` that says why: a result to handle, not an error.
  *
  * Conventions:
  *
@@ -46,6 +46,7 @@ import type {
   ModelList,
   ModelStatus,
   ObjectTypesRegistry,
+  PadRegistry,
   Prediction,
   Upload,
   Usage,
@@ -115,8 +116,7 @@ export const getCreateAnalysisWithJsonUrl = () => {
  * the request, for small images.
  *
  * The analysis is asynchronous: the response says it was accepted, and
- * `links` where to follow it. Its events go to `webhookUrl`, or to the
- * organisation's webhook endpoint.
+ * `links` where to follow it.
  *
  * The image's type is told by its first bytes, and must be one the
  * workflow takes, no larger than its limit (`GET /v1/workflows`). An image
@@ -173,8 +173,7 @@ export const getCreateAnalysisWithFormDataUrl = () => {
  * the request, for small images.
  *
  * The analysis is asynchronous: the response says it was accepted, and
- * `links` where to follow it. Its events go to `webhookUrl`, or to the
- * organisation's webhook endpoint.
+ * `links` where to follow it.
  *
  * The image's type is told by its first bytes, and must be one the
  * workflow takes, no larger than its limit (`GET /v1/workflows`). An image
@@ -610,8 +609,9 @@ export const getListWorkflowsUrl = (params?: ListWorkflowsParams,) => {
 }
 
 /**
- * The workflows the API key may use: what each takes, the object types
- * its results hold, and the version of its measurement. In order of id.
+ * The workflows the API key may use: what each takes, what its photo
+ * must show of the calibration pad, the object types its results hold, and
+ * the version of its measurement. In order of id.
  * @summary List workflows
  */
 export const listWorkflows = async (params?: ListWorkflowsParams, options?: Parameters<typeof send>[1]): Promise<WorkflowList> => {
@@ -644,6 +644,35 @@ export const getGetObjectTypesUrl = () => {
 export const getObjectTypes = async ( options?: Parameters<typeof send>[1]): Promise<ObjectTypesRegistry> => {
 
   return send<ObjectTypesRegistry>(getGetObjectTypesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getGetPadsUrl = () => {
+
+
+
+
+  return `/v1/pads`
+}
+
+/**
+ * Every calibration pad a photo may show, legacy ones included: its
+ * markers and where they sit, its white, its colour circles, what it gives
+ * a measurement (`scale`, `color`), and where to print or buy it. A pad's
+ * id says what is on it, `ring-4x4-olbm`; the shorter `ring-4x4` is its
+ * family, what a photo's pad is called when its circles cannot be read.
+ * @summary Get the pad registry
+ */
+export const getPads = async ( options?: Parameters<typeof send>[1]): Promise<PadRegistry> => {
+
+  return send<PadRegistry>(getGetPadsUrl(),
   {
     ...options,
     method: 'GET'

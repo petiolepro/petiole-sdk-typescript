@@ -53,6 +53,8 @@ TypeScript and JavaScript.
   per-request timeouts and cancellation.
 - **Signed webhooks.** Get notified when an analysis finishes, with signature
   verification built in.
+- **Colour correction.** Apply a calibration pad's colour correction to a
+  photo's pixels, exactly as the platform measures them.
 - **Fully typed.** Types are generated from the API's OpenAPI specification.
 - **No dependencies.** Uses only the standard `fetch` and Web Crypto APIs, so
   it runs on Node.js, Deno, Bun and edge runtimes.
@@ -229,6 +231,32 @@ for await (const analysis of petiole.analyses.iterate({ status: "succeeded" })) 
   console.log(analysis.id, analysis.finishedAt);
 }
 ```
+
+### Correcting a photo's colours
+
+Colour calibration (`color_calibration`) and Leaf greenness
+(`leaf_greenness`) give a `color_reference`: the numbers that correct the
+photo's colours by the calibration pad's white. `applyColorCorrection` applies
+them to the photo's pixels exactly as the platform does, so a corrected
+picture matches what was measured. It takes an `ImageData` or RGBA bytes and
+returns new ones of the same kind, alpha kept; it runs in browsers and in
+Node, with no dependencies.
+
+```ts
+import { applyColorCorrection } from "@petiole/sdk";
+
+const result = await petiole.analyze(photo, { workflow: "color_calibration" });
+const reference = result.result?.objects.find((o) => o.objectType === "color_reference");
+
+// In a browser, with the same photo drawn upright on a canvas.
+const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+context.putImageData(applyColorCorrection(pixels, reference!.properties), 0, 0);
+```
+
+Correct the photo the reference was read from, upright, as the platform
+measured it. A reference whose `model` is `none` leaves the colours as they
+are. The function is held to the platform's test vectors, in Node and in
+Chromium.
 
 ## Uploads
 

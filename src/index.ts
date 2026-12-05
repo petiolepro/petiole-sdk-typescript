@@ -17,6 +17,7 @@ export {
 } from "./errors.js";
 export { verifyWebhook, SIGNATURE_HEADER, DELIVERY_HEADER, type VerifyWebhookOptions } from "./webhooks.js";
 export { sniffContentType, type ImageInput, type UploadRef } from "./image.js";
+export { applyColorCorrection, type ColorCorrection, type ImageDataLike, type RgbaPixels } from "./color.js";
 export type { RequestOptions } from "./transport.js";
 export { VERSION } from "./version.js";
 // The API's own types, generated from its spec: Prediction, Detection,

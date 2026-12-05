@@ -4,7 +4,7 @@
  * Petiole API
  * Runs an image through a workflow, a measurement such as leaf area, and returns the objects it measured, with their units and outlines.
  *
- * An analysis is asynchronous. Send the image, through an upload or in the request, with `POST /v1/analyses`; follow it with `GET /v1/analyses/{id}`, or receive its webhook; then read `GET /v1/analyses/{id}/result`. A photo the workflow cannot measure, such as one without the calibration pad, ends `cancelled` with a `code` that says why: a result to handle, not an error.
+ * An analysis is asynchronous. Send the image, through an upload or in the request, with `POST /v1/analyses`; follow it with `GET /v1/analyses/{id}`; then read `GET /v1/analyses/{id}/result`. A photo the workflow cannot measure, such as one without the calibration pad, ends `cancelled` with a `code` that says why: a result to handle, not an error.
  *
  * Conventions:
  *
@@ -114,8 +114,8 @@ export interface AnalysisLinks {
 }
 
 /**
- * An analysis that has been accepted. Follow it with `links.self`, or
- * wait for its webhook, then read `links.result`.
+ * An analysis that has been accepted. Follow it with `links.self`, then
+ * read `links.result`.
  */
 export interface AnalysisCreated {
   /**
@@ -549,7 +549,7 @@ export interface CreateAnalysis {
      */
   uploadId: string;
   /**
-     * The workflow to run the image through: one of `GET /v1/workflows`.
+     * The workflow to run the image through, by its `slug` in `GET /v1/workflows`, `leaf_area`, which runs the version live now. Its `id`, `leaf_area_v1`, is taken too.
      * @minLength 1
      * @maxLength 64
      */
@@ -568,7 +568,7 @@ export interface CreateAnalysisForm {
   /** The image, in a type and size the workflow takes. */
   image: Blob | File;
   /**
-     * The workflow to run the image through: one of `GET /v1/workflows`.
+     * The workflow to run the image through, by its `slug` in `GET /v1/workflows`, `leaf_area`, which runs the version live now. Its `id`, `leaf_area_v1`, is taken too.
      * @minLength 1
      * @maxLength 64
      */
@@ -619,7 +619,7 @@ export interface CreateBatchItem {
  */
 export interface CreateBatch {
   /**
-     * The workflow to run the image through: one of `GET /v1/workflows`.
+     * The workflow to run the image through, by its `slug` in `GET /v1/workflows`, `leaf_area`, which runs the version live now. Its `id`, `leaf_area_v1`, is taken too.
      * @minLength 1
      * @maxLength 64
      */
@@ -829,11 +829,27 @@ export interface ModelStatus {
 }
 
 /**
+ * An allowed value in a person's words: every reason to retake a photo
+ * and every warning has both, and a verdict its label.
+ */
+export interface ValueWords {
+  /** What it is, or what is wrong: a sentence without its full stop. */
+  label: string;
+  /** What the person can do about it, one or two sentences with their full stops; for a verdict that asks nothing, what it means. Every reason and warning has one. */
+  hint?: string;
+}
+
+/**
+ * Each allowed value in a person's words, by value: a `reasons` or `warnings` property has them for every value, and a value says the same wherever the registry has it. A client prints these and keeps no words of its own; a value without words is shown as it is.
+ */
+export type PropertyDefinitionValueWords = {[key: string]: ValueWords};
+
+/**
  * A property of an object type.
  */
 export interface PropertyDefinition {
   label: string;
-  /** The value's type: `number`, `integer`, `percentage`, `boolean`, `string`, the lists `integer_list` and `string_list`, the geometry types `geometry_bbox`, `geometry_polygon` and `geometry_multipolygon`, or the media types `media_image` and `media_mask`. */
+  /** The value's type: `number`, `integer`, `percentage`, `boolean`, `string`, the lists `integer_list`, `number_list` and `string_list`, the geometry types `geometry_bbox`, `geometry_polygon` and `geometry_multipolygon`, or the media types `media_image` and `media_mask`. */
   type: string;
   /** The value's unit, such as `cm2`, `cm`, `ratio`, `px`, `px/cm`, `degree` or `MP`. */
   unit?: string;
@@ -841,15 +857,19 @@ export interface PropertyDefinition {
   min?: number;
   /** The largest value. */
   max?: number;
-  /** Whether every object has the property. */
+  /** Whether every object has the property: every object of `since` or later. */
   required?: boolean;
+  /** The object type's version that added the property; 1 when absent. An object of an earlier version does not have it. */
+  since?: number;
   /** Whether the value may be null. */
   nullable?: boolean;
   /** Whether a string may be empty. */
   allowEmpty?: boolean;
   /** The values a string may take. */
   allowedValues?: unknown[];
-  /** The shape of a geometry value. */
+  /** Each allowed value in a person's words, by value: a `reasons` or `warnings` property has them for every value, and a value says the same wherever the registry has it. A client prints these and keeps no words of its own; a value without words is shown as it is. */
+  valueWords?: PropertyDefinitionValueWords;
+  /** The shape of a geometry value, or of a list's items. */
   valueShape?: string;
   /** The file types of a media value. */
   allowedMimeTypes?: string[];
@@ -867,7 +887,7 @@ export interface ObjectType {
   label: string;
   pluralLabel: string;
   description: string;
-  /** The object type's version; 1 when absent. */
+  /** The object type's latest version; 1 when absent. Versions are additive: an object of an earlier version, its `objectTypeVersion`, holds the properties whose `since` is not later. */
   version?: number;
   /** Properties it takes from the registry's `propertyTemplates`. */
   includeProperties?: string[];
@@ -898,6 +918,248 @@ export interface ObjectTypesRegistry {
   propertyTemplates: ObjectTypesRegistryPropertyTemplates;
   /** The object types by name. */
   objectTypes: ObjectTypesRegistryObjectTypes;
+}
+
+/**
+ * `current`: handed out today; `legacy`: no longer handed out, and read as any other.
+ */
+export type PadStatus = typeof PadStatus[keyof typeof PadStatus];
+
+
+export const PadStatus = {
+  current: 'current',
+  legacy: 'legacy',
+} as const;
+
+/**
+ * The ArUco dictionary its markers are printed in.
+ */
+export type PadDictionary = typeof PadDictionary[keyof typeof PadDictionary];
+
+
+export const PadDictionary = {
+  DICT_ARUCO_ORIGINAL: 'DICT_ARUCO_ORIGINAL',
+  DICT_4X4_250: 'DICT_4X4_250',
+} as const;
+
+export type PadProvidesItem = typeof PadProvidesItem[keyof typeof PadProvidesItem];
+
+
+export const PadProvidesItem = {
+  scale: 'scale',
+  color: 'color',
+} as const;
+
+/**
+ * The circle a pad's markers' centres lie on.
+ */
+export interface PadRing {
+  /** @exclusiveMinimum 0 */
+  radiusMm: number;
+  /**
+     * How far a marker's centre may lie from the ring.
+     * @exclusiveMinimum 0
+     */
+  toleranceMm: number;
+}
+
+/**
+ * One of a pad's ArUco markers: its id in the pad's dictionary and its
+ * centre, in millimetres on the pad.
+ */
+export interface PadMarker {
+  /**
+     * @minimum 0
+     * @maximum 1023
+     */
+  id: number;
+  xMm: number;
+  yMm: number;
+  /** The black square's side as it measures through the homography; null when not measured. */
+  sideMm: number | null;
+  /** The marker sits at the ring's centre, not on the ring. */
+  center?: boolean;
+}
+
+/**
+ * A strip through the centre left out of the white.
+ */
+export interface PadExcludeStrip {
+  /**
+     * Its axis, both ways from the centre.
+     * @minimum 0
+     * @exclusiveMaximum 360
+     */
+  axisDeg: number;
+  /**
+     * How far it reaches to each side of its axis.
+     * @exclusiveMinimum 0
+     */
+  halfwidthMm: number;
+}
+
+/**
+ * The white a pad's colours are relative to.
+ */
+export interface PadDisc {
+  /** The white disc's radius: where its edge is on a plate, and the disc drawn and counted on a sheet; null when not measured. */
+  radiusMm: number | null;
+  /** `true`: a plate whose white ends at `radiusMm`, an edge a photo shows; `false`: a bare sheet, whose white is the paper. */
+  edge: boolean;
+  /**
+     * The inner and outer radius of the ring sampled as white.
+     * @minItems 2
+     * @maxItems 2
+     * @items.minimum 0
+     */
+  annulusMm: number[];
+  excludeStrip?: PadExcludeStrip;
+}
+
+/**
+ * `color`: a colour; `neutral`: black, grey or white.
+ */
+export type PadCircleRole = typeof PadCircleRole[keyof typeof PadCircleRole];
+
+
+export const PadCircleRole = {
+  color: 'color',
+  neutral: 'neutral',
+} as const;
+
+/**
+ * One of a pad's colour circles.
+ */
+export interface PadCircle {
+  /** @pattern ^C[1-9]$ */
+  id: string;
+  /**
+     * The two markers it sits between, at the mean of their angles.
+     * @minItems 2
+     * @maxItems 2
+     * @items.minimum 0
+     * @items.maximum 1023
+     */
+  between: number[];
+  /**
+     * The radius its centre lies on.
+     * @exclusiveMinimum 0
+     */
+  ringMm: number;
+  /** @exclusiveMinimum 0 */
+  radiusMm: number;
+  /**
+     * Its colour in words.
+     * @minLength 1
+     */
+  label: string;
+  /**
+     * Its colour as designed, 8-bit sRGB: for telling the circles apart, never a fit target.
+     * @minItems 3
+     * @maxItems 3
+     * @items.minimum 0
+     * @items.maximum 255
+     */
+  nominalSrgb: number[];
+  /** `color`: a colour; `neutral`: black, grey or white. */
+  role: PadCircleRole;
+  /** The DGCI it stands for, on a pad whose two greens give DGCI's line; null otherwise. */
+  referenceDgci: number | null;
+}
+
+export type PadSheetPaper = typeof PadSheetPaper[keyof typeof PadSheetPaper];
+
+
+export const PadSheetPaper = {
+  A4: 'A4',
+  US_Letter: 'US Letter',
+} as const;
+
+/**
+ * A PDF of the pad to print, at 100 %.
+ */
+export interface PadSheet {
+  paper: PadSheetPaper;
+  /** @pattern ^https:// */
+  url: string;
+}
+
+/**
+ * Where to print a pad.
+ */
+export interface PadPrint {
+  /** @minItems 1 */
+  sheets: PadSheet[];
+  /** The length of the bar printed to check with a ruler; null on a PDF without one. */
+  scaleBarMm: number | null;
+}
+
+/**
+ * A calibration pad: its markers, its white, its colour circles, what
+ * it gives a measurement, and where to get it. Lengths are millimetres on
+ * the pad, the origin at its ring's centre.
+ */
+export interface Pad {
+  /**
+     * `<form>-<markers>[-<colours>]`: the form (`ring`, `small`, `micro`), the markers' dictionary (`orig`, `4x4`) and one letter a colour circle, C1 first. A shorter id is the family of every pad that starts with it: what a photo's pad is called when its circles cannot be read.
+     * @pattern ^(ring|small|micro)-(orig|4x4)(-[knwroylgdpcbm]{1,9})?$
+     */
+  id: string;
+  /**
+     * The design's version: a revision of its geometry or its dyes.
+     * @minimum 1
+     */
+  version: number;
+  /**
+     * Its name for people.
+     * @minLength 1
+     */
+  name: string;
+  /** `current`: handed out today; `legacy`: no longer handed out, and read as any other. */
+  status: PadStatus;
+  /** The ArUco dictionary its markers are printed in. */
+  dictionary: PadDictionary;
+  ring: PadRing;
+  /** @minItems 4 */
+  markers: PadMarker[];
+  /**
+     * How many of its markers a fit needs: 4 for scale, 6 where the circles are placed from them.
+     * @minimum 4
+     */
+  minMarkers: number;
+  /** Its white; null on a pad whose white is not sampled. */
+  disc: PadDisc | null;
+  /**
+     * Its colour circles, C1 first; none on a pad without colours.
+     * @maxItems 9
+     */
+  circles: PadCircle[];
+  /**
+     * What it gives a measurement: `scale` always, `color` when its circles can be read.
+     * @minItems 1
+     */
+  provides: PadProvidesItem[];
+  /** Where to print it; null for a pad not printed at home. */
+  print: PadPrint | null;
+  /** Where to buy it, for a pad sold rather than printed. */
+  storeUrl?: string;
+}
+
+/**
+ * The pad registry: every calibration pad a photo may show. Pin it as
+ * you would the API's description; its `version` changes with it.
+ */
+export interface PadRegistry {
+  /**
+     * The registry's version.
+     * @minimum 1
+     */
+  version: number;
+  /**
+     * Every pad, legacy ones included.
+     * @minItems 1
+     */
+  pads: Pad[];
 }
 
 /**
@@ -1025,6 +1287,31 @@ export interface Usage {
   predictions: UsagePredictions[];
 }
 
+export type WorkflowPadNeedsItem = typeof WorkflowPadNeedsItem[keyof typeof WorkflowPadNeedsItem];
+
+
+export const WorkflowPadNeedsItem = {
+  scale: 'scale',
+  color: 'color',
+} as const;
+
+/**
+ * What a workflow's photo must show of the calibration pad: the pads it
+ * takes and what they give its measurement.
+ */
+export interface WorkflowPad {
+  /**
+     * The pads it takes, by their ids in `GET /v1/pads`, legacy ones included. A family's pads with colours are listed beside it: a photo's pad is named by its family when its circles cannot be read.
+     * @minItems 1
+     */
+  designs: string[];
+  /**
+     * What the pad gives its measurement, as a pad's `provides` in `GET /v1/pads` says: `scale`, centimetres from its markers; `color`, the white and the circles its colours are corrected by.
+     * @minItems 1
+     */
+  needs: WorkflowPadNeedsItem[];
+}
+
 /**
  * What a workflow takes.
  */
@@ -1035,15 +1322,19 @@ export interface WorkflowInputs {
   maxSizeBytes: number;
   /** Whether the photo must show the calibration pad. */
   requiresCalibrationPad: boolean;
+  /** What the photo must show of the pad; left out when it needs no pad. */
+  pad?: WorkflowPad;
 }
 
 /**
  * A workflow: one measurement an image can be run through.
  */
 export interface Workflow {
-  /** The workflow's id, which names its version. */
+  /** The workflow's id, which names its version. A result names the workflow that ran by its id. */
   id: string;
   object: 'workflow';
+  /** What a request calls the workflow by: its id without the version. It runs the version live now, which a result's `algorithmVersion` names; an older version's id runs it too. */
+  slug: string;
   /** The workflow's name. */
   name: string;
   /** What the workflow measures. */
@@ -1127,7 +1418,7 @@ export type InternalServerErrorResponse = Problem;
 export type ServiceUnavailableResponse = Problem;
 
 export type ListAnalysesParams = {
-  /** Only this workflow's analyses. */
+  /** Only this workflow's analyses, by its slug or its id. */
   workflow?: string;
   /** Only analyses with this status. */
   status?: Status;

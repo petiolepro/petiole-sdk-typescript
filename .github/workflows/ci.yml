@@ -1,8 +1,9 @@
 # ci: on every push and pull request, the core regenerated from
 # openapi.yaml and compared; the types and unit tests; the build, the
-# browser entry's imports and the package's files; the contract tests
-# against a mock of the spec that Prism serves; and the unit tests and the
-# built package on Node 22, the oldest the package supports. No secret.
+# browser entry's imports, the colour correction's vectors in Chromium and
+# the package's files; the contract tests against a mock of the spec that
+# Prism serves; and the unit tests and the built package on Node 22, the
+# oldest the package supports. No secret.
 name: ci
 
 on:
@@ -43,6 +44,10 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run check:browser
+      - name: The colour correction's vectors in Chromium
+        run: |
+          npx playwright install --with-deps --only-shell chromium
+          npm run test:browser
       - name: The package's files
         run: npm pack --dry-run
       - run: npm run test:contract

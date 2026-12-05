@@ -29,7 +29,7 @@ export function problem(status: number, code: string, headers: Record<string, st
   return () =>
     new Response(
       JSON.stringify({
-        type: `https://docs.petiole.pro/errors/${code}`,
+        type: `https://platform.petiole.pro/docs/errors/${code}`,
         title: "What it means",
         status,
         code,

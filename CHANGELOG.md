@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.4.0 (2026-12-05)
+
+On the API's release 0.12.0 (2026-12-04). Nothing that worked before
+changes:
+
+- `applyColorCorrection(pixels, reference)` corrects a photo's colours by
+  the numbers of a `color_reference`, which Colour calibration and Leaf
+  greenness give, exactly as the platform does: an `ImageData` or RGBA
+  bytes in, new ones of the same kind out, alpha kept. It passes the
+  platform's test vectors for every model, `white_black`, `white`,
+  `matrix` and `none`, in Node and in a browser.
+- A `Workflow` says its `slug`, the name a request calls it by
+  (`leaf_area`), which runs the version live now; its id goes on working.
+  And `inputs.pad`, what its photo must show of the calibration pad: the
+  pads it takes and whether it needs their scale or their colours.
+- The calibration pads' types, `Pad` and `PadRegistry`, as
+  `GET /v1/pads` answers.
+- A property of the object types' registry may say `valueWords`: each of
+  its values in words, a label and a hint, such as why a photo is to be
+  retaken.
+
 ## 0.3.0 (2026-11-30)
 
 On the API's release 0.9.0 (2026-11-30). Breaking, so a minor version
